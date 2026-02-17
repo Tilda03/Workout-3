@@ -160,4 +160,4 @@ h = 0.01
 y1 = euler_backward_step(y0, t0, h)
 
 print("Uppgift 5:")
-print("y1 efter ett steg med Euler bakåt =", y1)
+print(f"y1 efter ett steg med Euler bakåt = {y1:.3}")

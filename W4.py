@@ -2,86 +2,169 @@ import numpy as np
 import matplotlib.pyplot as plt
 from scipy.integrate import solve_ivp
 
-# =========================
-# Problemdefinition
-# =========================
 
-A = np.array([
-    [0, 1, 0],
-    [0, 0, 1],
-    [-1, -1, -1]
-])
+# Uppgift 1
+
+"""
+ODE-problemet:
+    y'''(t) = g(t) - y''(t) - y'(t) - y(t) 
+    y(0)  = 1
+    y'(0) = 0
+    y''(0)= 0
+
+
+a) Omskrivning till första ordningens system
+
+Inför variabler:
+    z1 = y
+    z2 = y'
+    z3 = y''
+
+Derivera:
+    z1' = z2
+    z2' = z3
+    z3' = y'''
+
+Sätt in variablerna:
+
+    z3' = g(t) - z3 - z2 - z1
+
+Systemet blir:
+    z3' = g(t) - z3 - z2 - z1
+    z1(0) = 1
+    z2(0) = 0
+    z3(0) = 0
+    
+
+Matrisform:
+
+    z'(t) = A z(t) + G(t)
+
+där
+
+    A =
+        [0  1  0]
+        [0  0  1]
+        [-1 -1 -1]
+
+    G(t) = [0, 0, g(t)]
+
+
+b) Val av metod + stabilitetsanalys
+
+Undersöker stabilitet för homogent system (g(t)=0):
+
+    z'(t) = A z(t)
+
+Egenvärden till A:
+
+    karakteristisk ekvation:
+        det(A - λ I) = 0    =>
+        | -λ   1   0 |
+        |  0  -λ   1 |
+        | -1  -1  -1-λ | = 0
+
+Beräkna determinant ger egenvärdena:
+    λ1 = -1
+    λ2 = i
+    λ3 = -i
+
+
+RK4 stabilitet: steg h måste ligga i stabilitetsområdet.  
+- RK4 stabilitet längs imaginära axeln: |h*λ| ≤ 2.82i  
+- längs reella axeln: |h*λ| ≤ 2.79  
+
+Eftersom största reella negativ λ = -1:
+    h < 2.79
+
+Och största imaginära λ = ±i => h < 2.82 (ok med h < 2.79)
+
+
+c) Euler bakåt
+
+Euler bakåtformel:
+    z_{i+1} = z_i + h f(t_{i+1}, z_{i+1}) = z_i + h (A z_{i+1} + G(t_{i+1}))
+
+Flytta över termer:
+    z_{i+1} - h A z_{i+1} = z_i + h G(t_{i+1})
+    (I - hA) z_{i+1} = z_i + h G(t_{i+1})
+
+Alltså måste man lösa linjärt system (I - hA) z_{i+1} = högerled varje steg.
+
+"""
+
+
+A = np.array([[0, 1, 0], [0, 0, 1], [-1, -1, -1]]) # matris A
 
 def g(t):
-    return np.array([0, 0, np.sin(2*np.pi*t)])
+    return np.sin(2*np.pi*t)
 
-def f(t, z):
-    return A @ z + g(t)
 
-z0 = np.array([1, 0, 0])
-t_span = (0, 10)
+def system(t, z): # systemfunktionen
+    G = np.array([0, 0, g(t)])
+    return A @ z + G
 
-# =========================
-# solve_ivp (uppgift 1d)
-# =========================
 
-sol = solve_ivp(f, t_span, z0, dense_output=True)
+z0 = np.array([1, 0, 0]) # begynnelsevärden
 
-t_ref = np.linspace(0, 10, 2000)
-y_ref = sol.sol(t_ref)[0]
+t_span = (0, 10) # tidsintervall
 
-# =========================
-# RK4 (extra 3a)
-# =========================
+solution = solve_ivp(system, t_span, z0, dense_output=True) # lös ODE-systemet
 
-def rk4(f, t_span, y0, n):
-    h = (t_span[1] - t_span[0]) / n
-    t = np.linspace(t_span[0], t_span[1], n+1)
-    y = np.zeros((len(y0), n+1))
-    y[:, 0] = y0
 
-    for i in range(n):
-        k1 = f(t[i], y[:, i])
-        k2 = f(t[i] + h/2, y[:, i] + h/2 * k1)
-        k3 = f(t[i] + h/2, y[:, i] + h/2 * k2)
-        k4 = f(t[i] + h, y[:, i] + h * k3)
-        y[:, i+1] = y[:, i] + h/6 * (k1 + 2*k2 + 2*k3 + k4)
+t = np.linspace(0, 10, 1000)
+z = solution.sol(t)
+y = z[0]
 
-    return t, y
 
-t_rk4, z_rk4 = rk4(f, t_span, z0, n=200)
-y_rk4 = z_rk4[0]
-
-# =========================
-# Euler bakåt (extra 3b)
-# =========================
-
-def euler_backward(A, g, t_span, y0, n):
-    h = (t_span[1] - t_span[0]) / n
-    t = np.linspace(t_span[0], t_span[1], n+1)
-    y = np.zeros((len(y0), n+1))
-    y[:, 0] = y0
-    I = np.eye(len(y0))
-
-    for i in range(n):
-        rhs = y[:, i] + h * g(t[i+1])
-        y[:, i+1] = np.linalg.solve(I - h*A, rhs)
-
-    return t, y
-
-t_eb, z_eb = euler_backward(A, g, t_span, z0, n=2000)
-y_eb = z_eb[0]
-
-# =========================
-# Plottning och jämförelse
-# =========================
-
-plt.figure(figsize=(10,6))
-plt.plot(t_ref, y_ref, label="solve_ivp (referens)", linewidth=3)
-plt.plot(t_rk4, y_rk4, "--", label="RK4")
-plt.plot(t_eb, y_eb, ":", label="Euler bakåt")
+# plot
+plt.plot(t, y)
 plt.xlabel("t")
 plt.ylabel("y(t)")
-plt.legend()
-plt.title("Jämförelse av numeriska metoder")
+plt.title("Numerisk lösning till ODE-systemet")
 plt.show()
+
+
+
+# Uppgift 2
+
+"""
+Idé:
+
+Felet för en metod av ordning p uppfyller
+
+    fel ≈ C * h^p
+
+Om vi jämför två steg:
+
+    p ≈ log(e1/e2) / log(h1/h2)
+
+Vi använder den minsta steglängden som referens.
+"""
+
+h = np.array([0.0001, 0.001, 0.01, 0.02])
+
+y_values = np.array([-0.017384, -0.017386, -0.017610, -0.018343])
+
+# referensvärde
+y_ref = y_values[0]
+
+# beräkna fel
+errors = np.abs(y_values - y_ref)
+
+print("Uppgift 2:")
+print("Steglängder:", h)
+print("Fel:", errors)
+
+# uppskatta ordning
+e1 = errors[1]
+e2 = errors[2]
+
+h1 = h[1]
+h2 = h[2]
+
+p = np.log(e1/e2) / np.log(h1/h2)
+
+print("Uppskattad noggrannhetsordning:", p)
+print("Metoden verkar ha ungefär ordning 2.")
+print()
